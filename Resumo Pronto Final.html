@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resumo Operacional · Linhas de Ônibus v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+
+:root{--bg:#0d0f14;--surface:#13161e;--surface2:#1a1e29;--border:#232840;--text:#e8ecf5;--muted:#5a6080;--accent:#4a7cff;--up:#3dd68c;--down:#ff5252;--warn:#f5a623;--is:#929497;--tc:#71C5E8;--gd:#335559;--gm:#50804c;--gl:#88c554;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;line-height:1.5;}
+
+header{padding:22px 36px 18px;display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--border);}
+header h1{font-family:'Inter',sans-serif;font-size:21px;font-weight:900;letter-spacing:-.5px;}
+header p{font-size:11px;color:var(--muted);margin-top:2px;}
+.hright{display:flex;align-items:center;gap:10px;}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);}
+.sync-dot.ok{background:var(--up);box-shadow:0 0 6px var(--up);}
+.sync-dot.err{background:var(--down);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.syncing{animation:pulse 1.2s infinite;}
+#sync-label{font-size:10px;color:var(--muted);}
+
+/* DATE PICKER BAR */
+.sel-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 36px;display:flex;align-items:center;gap:14px;}
+.sel-bar-label{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:600;white-space:nowrap;}
+.date-slots{display:flex;gap:8px;align-items:center;}
+.dslot{position:relative;}
+.dslot-btn{display:flex;align-items:center;gap:8px;padding:7px 13px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);cursor:pointer;transition:all .18s;font-family:'Inter',sans-serif;white-space:nowrap;}
+.dslot-btn:hover{border-color:#3a3f5c;}
+.dslot-btn.active{border-color:var(--slot-color,var(--accent));}
+.dslot-dot{width:7px;height:7px;border-radius:50%;background:var(--slot-color,var(--accent));flex-shrink:0;}
+.dslot-tag{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;font-weight:700;color:var(--slot-color,var(--accent));}
+.dslot-date{font-size:13px;font-weight:600;color:var(--text);}
+.dslot-dow{font-size:10px;color:var(--muted);}
+.dslot-caret{font-size:9px;color:var(--muted);margin-left:2px;}
+.cal-drop{position:absolute;top:calc(100% + 6px);left:0;z-index:999;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;min-width:220px;box-shadow:0 8px 32px rgba(0,0,0,.5);display:none;}
+.cal-drop.open{display:block;}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.cal-month{font-size:12px;font-weight:700;color:var(--text);}
+.cal-nav{background:none;border:1px solid var(--border);color:var(--muted);border-radius:6px;width:22px;height:22px;cursor:pointer;font-size:11px;transition:all .15s;}
+.cal-nav:hover{color:var(--text);}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;}
+.cal-dow{font-size:9px;text-transform:uppercase;color:var(--muted);text-align:center;padding:3px 0;font-weight:600;}
+.cal-day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:6px;font-size:11px;font-family:'Inter',sans-serif;cursor:pointer;transition:all .12s;border:1px solid transparent;color:var(--muted);}
+.cal-day:hover:not(.disabled){background:rgba(255,255,255,.06);color:var(--text);}
+.cal-day.disabled{opacity:.25;cursor:default;pointer-events:none;}
+.cal-day.has-data{color:var(--text);}
+.cal-day.sel-a{background:rgba(136,197,84,.2);border-color:#88c554;color:#88c554;font-weight:700;}
+.cal-day.sel-b{background:rgba(80,128,76,.15);border-color:#50804c;color:#50804c;font-weight:700;}
+.cal-day.sel-c{background:rgba(51,85,89,.2);border-color:#335559;color:#8ab8bc;font-weight:700;}
+.cal-legend{display:flex;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+.cal-leg-item{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--muted);}
+.cal-leg-dot{width:6px;height:6px;border-radius:2px;}
+
+main{padding:22px 36px;display:flex;flex-direction:column;gap:16px;}
+.pills{display:flex;gap:8px;}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:16px;font-size:11px;font-family:'Inter',sans-serif;border:1px solid;}
+.pill.pa{border-color:#88c554;color:#88c554;background:rgba(136,197,84,.08);}
+.pill.pb{border-color:#50804c;color:#50804c;background:rgba(80,128,76,.08);}
+.pill.pc{border-color:#335559;color:#335559;background:rgba(51,85,89,.1);}
+.pill-dot{width:5px;height:5px;border-radius:50%;}
+.pa .pill-dot{background:#88c554;}.pb .pill-dot{background:#50804c;}.pc .pill-dot{background:#335559;}
+
+/* KPI */
+.kpi-grid{display:grid;gap:12px;}
+.kcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 18px;position:relative;overflow:hidden;}
+.kcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--kc,var(--accent));}
+.kcard.ktotal{background:linear-gradient(135deg,#0f1e17,#0d2018);border-color:rgba(136,197,84,.35);box-shadow:0 0 0 1px rgba(136,197,84,.12),0 4px 20px rgba(51,85,89,.3);}
+.kcard.ktotal::before{background:linear-gradient(90deg,#335559,#50804c,#88c554);height:3px;}
+.kcard.kgreen{background:linear-gradient(135deg,#0f1e17,#0d2018);border-color:rgba(136,197,84,.25);box-shadow:0 0 0 1px rgba(136,197,84,.08),0 4px 20px rgba(51,85,89,.2);}
+.kcard.kgreen::before{background:linear-gradient(90deg,#335559,#50804c,var(--cc,#88c554));height:3px;}
+.kcard.kgreen .klabel{color:rgba(136,197,84,.6);}
+.klabel{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:5px;font-weight:600;}
+.kval{font-family:'Inter',sans-serif;font-size:28px;font-weight:900;line-height:1;color:var(--text);}
+.kdeltas{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+.kd{font-family:'Inter',sans-serif;font-size:11px;display:inline-flex;align-items:center;gap:3px;}
+.kd.up{color:var(--up);}.kd.dn{color:var(--down);}
+.kd .ref{font-size:9px;color:var(--muted);}
+
+/* CONSORTIUM BOXES */
+.cgrp{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.cbox{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;position:relative;}
+.cbox::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.cbox.cbox-is{background:linear-gradient(135deg,#161718,#111213);border-color:rgba(146,148,151,.28);box-shadow:0 0 0 1px rgba(146,148,151,.1),0 4px 20px rgba(146,148,151,.07);}
+.cbox.cbox-is::before{background:linear-gradient(90deg,#4a4c4f,#929497,#c0c2c5);}
+.cbox.cbox-tc{background:linear-gradient(135deg,#0c1a20,#0a1520);border-color:rgba(113,197,232,.28);box-shadow:0 0 0 1px rgba(113,197,232,.1),0 4px 20px rgba(113,197,232,.07);}
+.cbox.cbox-tc::before{background:linear-gradient(90deg,#2a6e8a,#71C5E8,#aadff5);}
+.cbox.cbox-tc .mclabel{color:rgba(113,197,232,.65);}
+.cbox-head{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:7px;}
+.cbox-head .cname{font-family:'Inter',sans-serif;font-size:12px;font-weight:700;}
+.cbox-head .cfrota{font-size:10px;color:var(--muted);font-family:'Inter',sans-serif;margin-left:auto;}
+.cmet{padding:14px 16px;}
+.cmet+.cmet{border-left:1px solid var(--border);}
+.mclabel{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:5px;}
+.cbox-is .mclabel{color:rgba(146,148,151,.65);}
+.mcval{font-family:'Inter',sans-serif;font-size:22px;font-weight:900;line-height:1;margin-bottom:7px;}
+.mcbadges{display:flex;flex-direction:column;gap:3px;}
+.mcb{font-family:'Inter',sans-serif;font-size:10px;display:flex;align-items:center;gap:4px;}
+.mcb .mref{color:var(--muted);font-size:9px;}
+.mcb.up{color:var(--up);}.mcb.dn{color:var(--down);}
+.cdot{width:7px;height:7px;border-radius:50%;display:inline-block;}
+.vel-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);margin-left:8px;}
+.ef2-warn{font-size:9px;background:rgba(255,82,82,.18);color:var(--down);border-radius:3px;padding:1px 5px;display:inline-block;margin-top:3px;font-weight:600;}
+
+/* TABLES */
+.tables-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.tcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.thead-row{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.ttitle{font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;}
+.tsub{font-size:10px;color:var(--muted);}
+table{width:100%;border-collapse:collapse;}
+th{font-size:9px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:6px 10px;text-align:left;border-bottom:1px solid var(--border);font-weight:600;}
+td{font-size:11px;padding:6px 10px;border-bottom:1px solid rgba(35,40,64,.5);}
+tr:last-child td{border-bottom:none;}
+.glabel{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:5px 10px!important;background:rgba(255,255,255,.02);font-weight:700;border-bottom:1px solid var(--border)!important;}
+.num{font-family:'Inter',sans-serif;font-weight:600;}
+.bdg{font-family:'Inter',sans-serif;font-size:10px;padding:1px 5px;border-radius:4px;font-weight:600;}
+.bdg.up{background:rgba(61,214,140,.12);color:var(--up);}.bdg.dn{background:rgba(255,82,82,.12);color:var(--down);}
+.ltag{display:inline-flex;align-items:center;gap:5px;font-weight:600;}
+.ldot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.pbar-w{display:flex;align-items:center;gap:5px;}
+.pbar{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden;min-width:30px;}
+.pfill{height:100%;border-radius:2px;}
+
+/* TREND CHART */
+.trendcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;}
+.trend-toggle{display:flex;gap:6px;}
+.ttgl{padding:3px 9px;border-radius:12px;font-size:10px;font-family:'Inter',sans-serif;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all .15s;}
+.ttgl:hover{color:var(--text);}
+.ttgl.active{background:rgba(74,124,255,.15);border-color:var(--accent);color:var(--accent);}
+.legend{display:flex;gap:14px;margin-top:10px;}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);}
+.legend-dot{width:8px;height:8px;border-radius:50%;}
+
+/* META vs REALIZADO */
+.meta-section{display:grid;grid-template-columns:1fr 1.4fr;gap:14px;}
+.metacard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
+.metacard h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:12px;font-weight:600;}
+
+/* PERF CARDS */
+.perf-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.pcard{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:13px;display:flex;flex-direction:column;gap:9px;}
+.pctitle{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);font-weight:500;}
+.prow{display:flex;flex-direction:column;gap:6px;}
+.pitem{border-radius:6px;padding:7px 9px;display:flex;align-items:center;justify-content:space-between;gap:7px;}
+.pitem.best{background:rgba(61,214,140,.07);border:1px solid rgba(61,214,140,.18);}
+.pitem.worst{background:rgba(255,82,82,.07);border:1px solid rgba(255,82,82,.18);}
+.pitem .pcon-is{font-size:10px;font-weight:600;color:#929497;letter-spacing:.5px;}
+.pitem .pcon-tc{font-size:10px;font-weight:600;color:#71C5E8;letter-spacing:.5px;}
+.pdivider{height:1px;background:var(--border);margin:2px 0;}
+.pleft{display:flex;flex-direction:column;gap:1px;}
+.ptag{font-size:13px;text-transform:uppercase;letter-spacing:.8px;}
+.pitem.best .ptag{color:var(--up);}.pitem.worst .ptag{color:var(--down);}
+.pline{font-family:'Inter',sans-serif;font-size:18px;font-weight:500;color:var(--text);}
+.pcon{font-size:13px;color:var(--muted);}
+.pval{font-family:'Inter',sans-serif;font-size:25px;font-weight:700;line-height:1;}
+.pitem.best .pval{color:var(--up);}.pitem.worst .pval{color:var(--down);}
+
+/* HIGHLIGHTS */
+.hlgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.hlcard{background:var(--surface2);border:2px solid rgba(255,255,255,.04);border-radius:10px;padding:11px 13px;}
+.hllabel{font-size:9px;text-transform:uppercase;letter-spacing:1px;font-weight:700;margin-bottom:4px;}
+.hlline{font-family:'Inter',sans-serif;font-size:18px;font-weight:700;color:var(--text);}
+.hldetail{font-size:11px;color:var(--muted);margin-top:3px;}
+
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Resumo Operacional</h1>
+    <p id="hsubtitle">Consórcios Intersul &amp; Transcarioca</p>
+  </div>
+  <div class="hright">
+    <span id="sync-label"></span>
+    <div class="sync-dot" id="sync-dot"></div>
+  </div>
+</header>
+
+<div class="sel-bar">
+  <span class="sel-bar-label">Período de análise</span>
+  <div class="date-slots">
+    <div class="dslot" id="dslot-a">
+      <div class="dslot-btn" id="dslot-btn-a" style="--slot-color:#88c554" onclick="toggleCal('a')">
+        <span class="dslot-dot"></span><span class="dslot-tag">Dia Atual</span>
+        <span class="dslot-date" id="dslot-date-a">—</span>
+        <span class="dslot-dow" id="dslot-dow-a"></span><span class="dslot-caret">▾</span>
+      </div>
+      <div class="cal-drop" id="cal-a">
+        <div class="cal-head"><button class="cal-nav" onclick="calNav('a',-1)">‹</button><span class="cal-month" id="cal-month-a"></span><button class="cal-nav" onclick="calNav('a',1)">›</button></div>
+        <div class="cal-grid" id="cal-grid-a"></div>
+        <div class="cal-legend"><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#88c554"></div>Atual</div><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#50804c"></div>D1</div><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#335559"></div>D2</div></div>
+      </div>
+    </div>
+    <span style="color:var(--border);font-size:18px">→</span>
+    <div class="dslot" id="dslot-b">
+      <div class="dslot-btn" id="dslot-btn-b" style="--slot-color:#50804c" onclick="toggleCal('b')">
+        <span class="dslot-dot"></span><span class="dslot-tag">D1</span>
+        <span class="dslot-date" id="dslot-date-b">—</span>
+        <span class="dslot-dow" id="dslot-dow-b"></span><span class="dslot-caret">▾</span>
+      </div>
+      <div class="cal-drop" id="cal-b">
+        <div class="cal-head"><button class="cal-nav" onclick="calNav('b',-1)">‹</button><span class="cal-month" id="cal-month-b"></span><button class="cal-nav" onclick="calNav('b',1)">›</button></div>
+        <div class="cal-grid" id="cal-grid-b"></div>
+        <div class="cal-legend"><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#88c554"></div>Atual</div><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#50804c"></div>D1</div><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#335559"></div>D2</div></div>
+      </div>
+    </div>
+    <span style="color:var(--border);font-size:18px">→</span>
+    <div class="dslot" id="dslot-c">
+      <div class="dslot-btn" id="dslot-btn-c" style="--slot-color:#8ab8bc" onclick="toggleCal('c')">
+        <span class="dslot-dot" style="background:#335559"></span><span class="dslot-tag" style="color:#8ab8bc">D2</span>
+        <span class="dslot-date" id="dslot-date-c">—</span>
+        <span class="dslot-dow" id="dslot-dow-c"></span><span class="dslot-caret">▾</span>
+      </div>
+      <div class="cal-drop" id="cal-c">
+        <div class="cal-head"><button class="cal-nav" onclick="calNav('c',-1)">‹</button><span class="cal-month" id="cal-month-c"></span><button class="cal-nav" onclick="calNav('c',1)">›</button></div>
+        <div class="cal-grid" id="cal-grid-c"></div>
+        <div class="cal-legend"><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#88c554"></div>Atual</div><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#50804c"></div>D1</div><div class="cal-leg-item"><div class="cal-leg-dot" style="background:#335559"></div>D2</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main>
+  <div class="pills" id="pills"></div>
+
+  <div class="kpi-grid" style="grid-template-columns:1.3fr 1fr 1fr 1fr 1fr;">
+    <div class="kcard ktotal">
+      <div class="klabel">Total Passageiros · Dia Atual</div>
+      <div class="kval" id="k-total">—</div>
+      <div class="kdeltas" id="k-total-d"></div>
+    </div>
+    <div class="kcard kgreen" style="--cc:#a78bfa">
+      <div class="klabel">Total Viagens · IS + TC</div>
+      <div class="kval" id="k-viag" style="color:#a78bfa">—</div>
+      <div class="kdeltas" id="k-viag-d"></div>
+    </div>
+    <div class="kcard kgreen" style="--cc:#3dd68c">
+      <div class="klabel">Efetividade 1° Turno · IS + TC</div>
+      <div class="kval" id="k-ef1" style="color:#3dd68c">—</div>
+      <div class="kdeltas" id="k-ef1-d"></div>
+    </div>
+    <div class="kcard kgreen" style="--cc:#f5a623">
+      <div class="klabel">Efetividade 2° Turno · IS + TC</div>
+      <div class="kval" id="k-ef2" style="color:#f5a623">—</div>
+      <div class="kdeltas" id="k-ef2-d"></div>
+    </div>
+    <div class="kcard kgreen" style="--cc:#4a9eff">
+      <div class="klabel">Pontualidade · Ida / Volta</div>
+      <div class="kval" id="k-pont" style="font-size:24px;line-height:1.2">—</div>
+      <div class="kdeltas" id="k-pont-d"></div>
+    </div>
+  </div>
+
+  <div class="cgrp">
+    <div class="cbox cbox-is">
+      <div class="cbox-head" style="border-bottom-color:rgba(146,148,151,.18);">
+        <span class="cdot" style="background:#929497"></span>
+        <span class="cname" style="color:#929497">Intersul</span>
+        <span class="cfrota" id="is-frota"></span>
+        <span class="vel-badge" id="is-vel" style="color:#929497"></span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;">
+        <div class="cmet"><div class="mclabel">Total Passageiros</div><div class="mcval" id="mc-is-p" style="color:#929497">—</div><div class="mcbadges" id="mc-is-pb"></div></div>
+        <div class="cmet"><div class="mclabel">Total Viagens</div><div class="mcval" id="mc-is-viag" style="color:#929497">—</div><div class="mcbadges" id="mc-is-viagb"></div></div>
+        <div class="cmet"><div class="mclabel">Efetividade 1° Turno</div><div class="mcval" id="mc-is-ef1v" style="color:#929497">—</div><div class="mcbadges" id="mc-is-ef1b"></div></div>
+        <div class="cmet"><div class="mclabel">Efetividade 2° Turno</div><div class="mcval" id="mc-is-ef2v" style="color:#929497">—</div><div class="mcbadges" id="mc-is-ef2b"></div></div>
+        <div class="cmet"><div class="mclabel">Pont. Ida / Volta</div><div class="mcval" id="mc-is-pont" style="font-size:16px;color:#929497">—</div><div class="mcbadges" id="mc-is-pontb"></div></div>
+      </div>
+    </div>
+    <div class="cbox cbox-tc">
+      <div class="cbox-head" style="border-bottom-color:rgba(113,197,232,.18);">
+        <span class="cdot" style="background:#71C5E8"></span>
+        <span class="cname" style="color:#71C5E8">Transcarioca</span>
+        <span class="cfrota" id="tc-frota"></span>
+        <span class="vel-badge" id="tc-vel" style="color:#71C5E8"></span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;">
+        <div class="cmet"><div class="mclabel">Total Passageiros</div><div class="mcval" id="mc-tc-p" style="color:#71C5E8">—</div><div class="mcbadges" id="mc-tc-pb"></div></div>
+        <div class="cmet"><div class="mclabel">Total Viagens</div><div class="mcval" id="mc-tc-viag" style="color:#71C5E8">—</div><div class="mcbadges" id="mc-tc-viagb"></div></div>
+        <div class="cmet"><div class="mclabel">Efetividade 1° Turno</div><div class="mcval" id="mc-tc-ef1v" style="color:#71C5E8">—</div><div class="mcbadges" id="mc-tc-ef1b"></div></div>
+        <div class="cmet"><div class="mclabel">Efetividade 2° Turno</div><div class="mcval" id="mc-tc-ef2v" style="color:#71C5E8">—</div><div class="mcbadges" id="mc-tc-ef2b"></div></div>
+        <div class="cmet"><div class="mclabel">Pont. Ida / Volta</div><div class="mcval" id="mc-tc-pont" style="font-size:16px;color:#71C5E8">—</div><div class="mcbadges" id="mc-tc-pontb"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tables-grid">
+    <div class="tcard">
+      <div class="thead-row">
+        <div class="ttitle"><span class="cdot" style="background:var(--is)"></span>Intersul — Linhas</div>
+        <div class="tsub" id="is-tdate">—</div>
+      </div>
+      <table><thead><tr><th>Linha</th><th>Pass.</th><th id="th-is-b">D1</th><th id="th-is-c">D2</th><th>Pont.Ida</th><th>Pont.Volta</th><th>Ef.1°T</th><th>Ef.2°T</th></tr></thead><tbody id="is-tbody"></tbody></table>
+    </div>
+    <div class="tcard">
+      <div class="thead-row">
+        <div class="ttitle"><span class="cdot" style="background:var(--tc)"></span>Transcarioca — Linhas</div>
+        <div class="tsub" id="tc-tdate">—</div>
+      </div>
+      <table><thead><tr><th>Linha</th><th>Pass.</th><th id="th-tc-b">D1</th><th id="th-tc-c">D2</th><th>Pont.Ida</th><th>Pont.Volta</th><th>Ef.1°T</th><th>Ef.2°T</th></tr></thead><tbody id="tc-tbody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="trendcard">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)" id="trend-title">Tendência · Passageiros — Período completo</div>
+      <div class="trend-toggle">
+        <button class="ttgl active" onclick="setTrendMetric('pass',this)">Pass.</button>
+        <button class="ttgl" onclick="setTrendMetric('pont_ida',this)">Pont.Ida</button>
+        <button class="ttgl" onclick="setTrendMetric('pont_volta',this)">Pont.Volta</button>
+        <button class="ttgl" onclick="setTrendMetric('ef1',this)">Ef.1°T</button>
+        <button class="ttgl" onclick="setTrendMetric('ef2',this)">Ef.2°T</button>
+      </div>
+    </div>
+    <svg id="tsvg" viewBox="0 0 460 135" width="100%" style="overflow:visible">
+      <line x1="0" y1="20" x2="460" y2="20" stroke="#232840" stroke-width="1"/>
+      <line x1="0" y1="60" x2="460" y2="60" stroke="#232840" stroke-width="1"/>
+      <line x1="0" y1="100" x2="460" y2="100" stroke="#232840" stroke-width="1"/>
+      <g id="tsvg-ylabels"></g>
+      <polyline id="tl-tc" fill="none" stroke="var(--tc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline id="tl-is" fill="none" stroke="#929497" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <g id="td-tc"></g><g id="td-is"></g>
+      <g id="tdatalabels"></g>
+      <g id="tlabels"></g>
+    </svg>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--tc)"></div>Transcarioca</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#929497"></div>Intersul</div>
+    </div>
+  </div>
+
+  <div class="meta-section">
+    <div class="metacard">
+      <h3>Meta vs. Realizado · Dia Atual</h3>
+      <div id="metabars"></div>
+    </div>
+    <div>
+      <div class="perf-grid" id="perfgrid"></div>
+    </div>
+  </div>
+
+  <div>
+    <div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;font-weight:600">Destaques do Dia</div>
+    <div class="hlgrid" id="highlights"></div>
+  </div>
+
+</main>
+
+<script>
+
+const DADOS_URL='https://script.google.com/macros/s/AKfycbwBSKUUuYAFRx9tvD9a4YWuieJe5wWWgHQyGlANoLcPOnxCidCQEEKyz8L5c31xAmzk8A/exec';
+const REFRESH_MS=5*60*1000;
+const D_FALLBACK={"1504":{"date":"15/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[8089,806,155,569,7640,4099],"pass_t":21358,"viag":[114.0,17.0,15.0,22.0,76.5,136.5],"pont_ida":[82,88,100,91,61,86],"pont_ida_t":85,"pont_volta":[72,100,67,95,32,72],"pont_volta_t":73,"ef1":[63,100,100,50,94,93],"ef1_t":83,"ef2":[38,100,100,50,28,42],"ef2_t":60,"vel_t":5},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[10041,14280,2723,4833,6770,1342,8417,6732,2527,462],"pass_t":58127,"viag":[80.0,102.5,30.0,44.5,59.0,28.5,146.0,69.0,38.0,29.0],"pont_ida":[85,58,62,42,43,68,79,77,93,65],"pont_ida_t":67,"pont_volta":[73,60,61,39,28,58,74,86,58,null],"pont_volta_t":60,"ef1":[75,40,25,100,90,50,50,85,83,50],"ef1_t":65,"ef2":[59,33,25,80,50,50,30,54,83,50],"ef2_t":51,"vel_t":47}},"1604":{"date":"16/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[7629,831,197,399,7611,4002],"pass_t":20669,"viag":[109.0,17.0,15.0,16.0,74.5,123.5],"pont_ida":[91,94,87,91,58,78],"pont_ida_t":83,"pont_volta":[80,94,73,86,65,61],"pont_volta_t":76,"ef1":[63,100,0,50,78,79],"ef1_t":62,"ef2":[19,100,0,50,22,58],"ef2_t":42,"vel_t":0},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[9907,14180,2765,5021,5988,2091,8190,6293,2504,475],"pass_t":57414,"viag":[82.0,97.5,31.0,41.0,50.5,41.0,136.0,68.0,39.0,28.0],"pont_ida":[83,72,73,58,50,64,73,85,93,71],"pont_ida_t":72,"pont_volta":[76,51,61,35,39,55,67,79,55,null],"pont_volta_t":58,"ef1":[70,38,13,100,90,50,33,85,83,50],"ef1_t":61,"ef2":[58,17,13,80,40,50,50,62,83,50],"ef2_t":50,"vel_t":53}},"1704":{"date":"17/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[7578,741,147,583,6595,3708],"pass_t":19352,"viag":[111.0,17.0,15.0,22.0,68.5,126.0],"pont_ida":[93,88,87,100,46,68],"pont_ida_t":80,"pont_volta":[83,94,87,91,46,57],"pont_volta_t":76,"ef1":[63,100,100,50,72,64],"ef1_t":75,"ef2":[56,100,100,100,44,33],"ef2_t":72,"vel_t":0},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[9474,15044,2674,5204,6654,1465,8338,6425,2229,484],"pass_t":57991,"viag":[82.0,97.0,31.5,45.0,58.0,28.0,140.0,71.0,35.0,29.0],"pont_ida":[80,54,68,45,43,63,74,77,93,65],"pont_ida_t":66,"pont_volta":[76,49,60,45,39,49,69,97,58,null],"pont_volta_t":60,"ef1":[40,45,null,80,90,50,50,62,100,null],"ef1_t":65,"ef2":[53,28,null,50,40,50,40,54,100,null],"ef2_t":52,"vel_t":61}},"2004":{"date":"20/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[6157,680,105,301,5998,3211],"pass_t":16452,"viag":[108.0,17.0,15.0,12.0,75.5,133.5],"pont_ida":[91,100,87,86,83,88],"pont_ida_t":89,"pont_volta":[84,100,93,91,85,72],"pont_volta_t":88,"ef1":[100,100,100,100,94,100],"ef1_t":99,"ef2":[100,100,100,50,78,100],"ef2_t":88,"vel_t":9},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[9417,13020,2228,5107,5325,1930,7564,5927,2297,419],"pass_t":53234,"viag":[82.5,100.5,31.0,48.5,58.0,36.0,125.0,71.0,39.0,29.0],"pont_ida":[89,69,71,71,54,72,92,95,97,78],"pont_ida_t":79,"pont_volta":[88,56,65,55,25,70,90,93,65,null],"pont_volta_t":67,"ef1":[76,81,100,100,90,null,92,100,83,50],"ef1_t":86,"ef2":[83,70,100,80,70,100,90,92,100,100],"ef2_t":88,"vel_t":33}},"2204":{"date":"22/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[6818,563,163,524,6415,3698],"pass_t":18181,"viag":[110.0,17.0,15.0,21.0,77.0,144.0],"pont_ida":[1,0,73,86,3,78],"pont_ida_t":40,"pont_volta":[0,0,60,91,3,72],"pont_volta_t":38,"ef1":[81,100,100,50,83,0],"ef1_t":69,"ef2":[69,100,100,50,39,42],"ef2_t":67,"vel_t":7},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[9783,13636,2353,5513,5443,1565,8287,5990,2369,452],"pass_t":55391,"viag":[82.5,100.5,33.0,47.5,54.5,28.0,133.0,69.0,39.0,29.0],"pont_ida":[40,70,17,61,61,63,70,85,97,66],"pont_ida_t":63,"pont_volta":[38,65,16,45,46,66,90,90,60,null],"pont_volta_t":57,"ef1":[80,51,75,50,50,50,83,85,83,50],"ef1_t":66,"ef2":[46,26,63,30,40,null,60,54,83,50],"ef2_t":50,"vel_t":60}},"2404":{"date":"24/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[5050,370,154,434,6172,2991],"pass_t":15171,"viag":[79.0,11.0,13.0,15.0,74.5,111.0],"pont_ida":[91,100,100,100,76,90],"pont_ida_t":93,"pont_volta":[86,100,85,100,75,69],"pont_volta_t":86,"ef1":[88,100,0,50,94,0],"ef1_t":55,"ef2":[75,100,0,50,33,25],"ef2_t":47,"vel_t":5},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[8405,12151,2365,4819,6656,1586,8628,5030,2190,219],"pass_t":52049,"viag":[59.5,72.5,24.0,39.5,58.0,28.0,118.0,49.0,32.0,18.0],"pont_ida":[93,64,48,23,32,3,92,94,89,56],"pont_ida_t":59,"pont_volta":[86,54,43,58,18,65,26,89,50,null],"pont_volta_t":54,"ef1":[88,79,88,90,70,100,83,85,83,50],"ef1_t":82,"ef2":[65,44,75,30,50,50,70,46,50,null],"ef2_t":53,"vel_t":30}},"2704":{"date":"27/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[7727,660,154,564,423,279],"pass_t":9807,"viag":[114.0,17.0,15.0,22.0,76.0,130.5],"pont_ida":[96,94,87,77,62,69],"pont_ida_t":81,"pont_volta":[81,100,73,91,55,59],"pont_volta_t":76,"ef1":[81,100,0,100,61,57],"ef1_t":66,"ef2":[63,100,0,50,39,8],"ef2_t":43,"vel_t":9},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[11936,13298,2112,6795,6075,1314,8836,6276,2061,513],"pass_t":59216,"viag":[87.5,98.5,28.0,58.5,58.5,28.0,145.0,71.0,33.0,28.0],"pont_ida":[81,46,50,45,57,65,81,79,97,65],"pont_ida_t":67,"pont_volta":[76,46,58,29,54,69,67,83,58,null],"pont_volta_t":60,"ef1":[82,81,88,70,60,50,100,69,50,50],"ef1_t":70,"ef2":[32,36,100,50,50,null,70,31,33,50],"ef2_t":50,"vel_t":34}},"2804":{"date":"28/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[8245,737,156,512,7910,3787],"pass_t":21347,"viag":[113.0,17.0,15.0,22.0,74.0,124.0],"pont_ida":[87,94,87,91,53,66],"pont_ida_t":80,"pont_volta":[78,94,87,95,45,57],"pont_volta_t":76,"ef1":[94,100,0,100,44,86],"ef1_t":71,"ef2":[69,100,0,100,22,67],"ef2_t":60,"vel_t":2},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[10936,13969,2357,6587,5621,1887,7832,6056,2523,537],"pass_t":58305,"viag":[92.0,104.5,30.5,58.0,46.5,36.0,145.0,68.0,38.0,29.0],"pont_ida":[80,57,54,65,57,55,55,72,90,63],"pont_ida_t":65,"pont_volta":[76,42,48,32,46,37,40,93,48,null],"pont_volta_t":51,"ef1":[83,86,75,80,70,100,83,77,50,50],"ef1_t":75,"ef2":[54,38,75,30,40,50,80,23,null,null],"ef2_t":49,"vel_t":20}},"2904":{"date":"29/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[8229,724,173,554,7913,4114],"pass_t":21707,"viag":[113.0,13.5,15.0,22.0,73.5,131.0],"pont_ida":[75,82,87,100,65,75],"pont_ida_t":81,"pont_volta":[82,100,67,95,51,57],"pont_volta_t":75,"ef1":[81,100,0,100,67,64],"ef1_t":69,"ef2":[69,100,0,100,17,25],"ef2_t":52,"vel_t":2},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[10501,14547,2737,6372,6435,970,9251,6668,2474,464],"pass_t":60419,"viag":[95.0,106.0,30.5,57.0,60.0,21.0,154.0,69.0,40.0,30.0],"pont_ida":[81,56,62,48,54,50,66,67,90,62],"pont_ida_t":64,"pont_volta":[75,52,54,35,29,60,59,90,54,null],"pont_volta_t":56,"ef1":[88,84,100,80,60,100,92,77,83,50],"ef1_t":81,"ef2":[75,32,100,50,70,50,50,15,67,100],"ef2_t":61,"vel_t":20}},"3004":{"date":"30/04/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[8282,741,138,607,7952,3977],"pass_t":21697,"viag":[112.0,17.0,15.0,22.0,80.0,132.5],"pont_ida":[83,100,87,95,63,76],"pont_ida_t":84,"pont_volta":[72,82,60,91,23,91],"pont_volta_t":70,"ef1":[94,50,100,100,67,71],"ef1_t":80,"ef2":[81,50,100,100,22,33],"ef2_t":64,"vel_t":5},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[10991,14736,2519,6551,7510,2043,8356,6752,2529,466],"pass_t":62453,"viag":[96.5,101.5,29.5,55.0,71.5,35.0,136.0,72.0,39.0,28.0],"pont_ida":[84,52,54,55,43,65,79,79,83,64],"pont_ida_t":66,"pont_volta":[70,48,47,39,36,49,72,97,55,null],"pont_volta_t":57,"ef1":[95,91,100,90,70,100,92,62,100,100],"ef1_t":90,"ef2":[45,40,100,30,60,50,80,38,100,100],"ef2_t":64,"vel_t":40}},"0405":{"date":"04/05/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[7280,664,163,278,7493,3896],"pass_t":19774,"viag":[107.0,17.0,15.0,10.0,71.0,138.0],"pont_ida":[92,94,87,95,69,87],"pont_ida_t":87,"pont_volta":[89,94,73,95,60,58],"pont_volta_t":78,"ef1":[88,100,100,100,89,86],"ef1_t":94,"ef2":[69,100,100,100,33,67],"ef2_t":78,"vel_t":11},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[10728,13604,2442,5875,6398,1359,8600,6426,2294,435],"pass_t":58161,"viag":[91.0,106.5,31.0,54.0,65.5,28.0,157.0,70.0,39.0,29.0],"pont_ida":[87,61,67,71,46,64,81,85,90,71],"pont_ida_t":72,"pont_volta":[78,45,50,32,36,62,85,90,57,null],"pont_volta_t":59,"ef1":[94,87,100,70,91,100,67,85,67,100],"ef1_t":86,"ef2":[64,41,100,42,50,50,75,15,83,100],"ef2_t":62,"vel_t":39}},"0505":{"date":"05/05/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[8069,828,110,294,7675,4031],"pass_t":21007,"viag":[116.0,17.0,15.0,10.0,75.0,132.0],"pont_ida":[86,88,73,86,55,81],"pont_ida_t":78,"pont_volta":[66,94,73,82,33,57],"pont_volta_t":68,"ef1":[100,50,100,50,100,86],"ef1_t":81,"ef2":[88,50,100,50,33,42],"ef2_t":60,"vel_t":9},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[11059,13865,2243,6100,6676,1376,8366,6702,2416,469],"pass_t":59272,"viag":[89.5,105.5,31.0,56.0,64.0,28.0,148.0,69.0,38.0,29.0],"pont_ida":[78,59,63,52,48,73,79,72,93,67],"pont_ida_t":68,"pont_volta":[68,62,65,32,43,51,64,97,59,null],"pont_volta_t":60,"ef1":[100,89,88,80,55,100,92,92,100,100],"ef1_t":90,"ef2":[74,38,88,50,40,100,67,23,83,100],"ef2_t":66,"vel_t":37}},"0605":{"date":"06/05/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[8069,828,110,294,7675,4031],"pass_t":21007,"viag":[116.0,17.0,15.0,10.0,75.0,132.0],"pont_ida":[86,88,73,86,55,81],"pont_ida_t":78,"pont_volta":[66,94,73,82,33,57],"pont_volta_t":68,"ef1":[100,50,100,50,100,86],"ef1_t":81,"ef2":[88,50,100,50,33,42],"ef2_t":60,"vel_t":9},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[11059,13865,2243,6100,6676,1376,8366,6702,2416,469],"pass_t":59272,"viag":[89.5,105.5,31.0,56.0,64.0,28.0,148.0,69.0,38.0,29.0],"pont_ida":[78,59,63,52,48,73,79,72,93,67],"pont_ida_t":68,"pont_volta":[68,62,65,32,43,51,64,97,59,null],"pont_volta_t":60,"ef1":[100,89,88,80,55,100,92,92,100,100],"ef1_t":90,"ef2":[74,38,88,50,40,100,67,23,83,100],"ef2_t":66,"vel_t":37}},"0705":{"date":"07/05/2026","is":{"lines":["220","229","603","448","435","608"],"groups":{"220":"Usina","229":"Usina","603":"Usina","448":"Usina","435":"Grajaú","608":"Grajaú"},"pass":[8076,840,203,544,7488,4170],"pass_t":21321,"viag":[111.0,17.0,15.0,22.0,73.0,136.5],"pont_ida":[85,94,73,73,67,73],"pont_ida_t":78,"pont_volta":[72,100,53,77,41,52],"pont_volta_t":66,"ef1":[94,50,100,100,83,86],"ef1_t":86,"ef2":[63,50,100,50,33,58],"ef2_t":59,"vel_t":7},"tc":{"lines":["301","302","645","319","SV319","805","SP805","810","SP810","865"],"groups":{"301":"Serra","302":"Serra","645":"Serra","319":"Zona Sul","SV319":"Zona Sul","805":"Praia","SP805":"Praia","810":"Taquara","SP810":"Taquara","865":"Taquara"},"pass":[11217,14754,2438,6537,6365,1532,8423,6710,2212,440],"pass_t":60628,"viag":[89.0,104.0,39.0,86.5,58.0,28.0,141.0,70.0,41.0,29.0],"pont_ida":[78,73,80,56,32,74,71,59,97,68],"pont_ida_t":69,"pont_volta":[66,64,48,32,32,55,67,86,55,null],"pont_volta_t":56,"ef1":[82,83,88,90,73,100,92,69,83,100],"ef1_t":86,"ef2":[75,39,88,58,40,null,50,38,83,50],"ef2_t":58,"vel_t":34}}};
+let D=D_FALLBACK,KEYS=Object.keys(D);
+let sel={a:KEYS[KEYS.length-1],b:KEYS[KEYS.length-2],c:KEYS[KEYS.length-4]||KEYS[0]};
+
+const DIAS_SEMANA=['Dom','Seg','Ter','Qua','Qui','Sex','Sab'];
+const MESES_PT=["Janeiro","Fevereiro","Marco","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const DIAS_CAL=['D','S','T','Q','Q','S','S'];
+function fmtDateLabel(s){const p=s.split('/');const d=new Date(+p[2],+p[1]-1,+p[0]);return DIAS_SEMANA[d.getDay()]+' '+s.slice(0,5);}
+const fmt=n=>n==null?'--':Math.round(n).toLocaleString('pt-BR');
+const dif=(a,b)=>(a!=null&&b!=null&&b!==0)?Math.round((a-b)/b*100):null;
+const pc=v=>v==null?'var(--muted)':v>=90?'var(--up)':v>=70?'var(--warn)':'var(--down)';
+const sumArr=arr=>arr?Math.round(arr.reduce((a,v)=>a+(v||0),0)):0;
+function kdelta(va,vb,lbl){if(va==null||vb==null)return'';const d=dif(va,vb),up=d>=0;return'<span class="kd '+(up?'up':'dn')+'">'+(up?'&#9650;':'&#9660;')+Math.abs(d)+'% <span class="ref">'+lbl+'</span></span>';}
+function bdg(va,vb){if(va==null||vb==null)return'';const d=dif(va,vb),up=d>=0;return'<span class="bdg '+(up?'up':'dn')+'">'+(up?'&#9650;':'&#9660;')+Math.abs(d)+'%</span>';}
+function mcbadge(va,vb,lbl){if(va==null||vb==null)return'';const d=dif(va,vb),up=d>=0;return'<span class="mcb '+(up?'up':'dn')+'">'+(up?'&#9650;':'&#9660;')+Math.abs(d)+'% <span class="mref">'+lbl+'</span></span>';}
+
+// CALENDAR
+const calView={a:null,b:null,c:null};
+function dateToKey(dt){return String(dt.getDate()).padStart(2,'0')+String(dt.getMonth()+1).padStart(2,'0');}
+function buildCalGrid(slot){
+  const{year,month}=calView[slot];
+  document.getElementById('cal-month-'+slot).textContent=MESES_PT[month]+' '+year;
+  const grid=document.getElementById('cal-grid-'+slot);
+  let html=DIAS_CAL.map(d=>'<div class="cal-dow">'+d+'</div>').join('');
+  const first=new Date(year,month,1).getDay();
+  const days=new Date(year,month+1,0).getDate();
+  for(let i=0;i<first;i++)html+='<div></div>';
+  for(let d=1;d<=days;d++){
+    const key=dateToKey(new Date(year,month,d));
+    const has=KEYS.includes(key);
+    const cls=sel.a===key?'sel-a':sel.b===key?'sel-b':sel.c===key?'sel-c':'';
+    const dc=has?'has-data':'disabled';
+    const title=D[key]?.date||'';
+    html+='<div class="cal-day '+dc+' '+cls+'" data-k="'+key+'" data-s="'+slot+'" title="'+title+'">'+d+'</div>';
+  }
+  grid.innerHTML=html;
+  grid.querySelectorAll('.has-data').forEach(el=>el.addEventListener('click',()=>pickDay(el.dataset.s,el.dataset.k)));
+}
+function calNav(slot,dir){const v=calView[slot];let m=v.month+dir,y=v.year;if(m>11){m=0;y++;}if(m<0){m=11;y--;}calView[slot]={year:y,month:m};buildCalGrid(slot);}
+function toggleCal(slot){['a','b','c'].forEach(s=>{const el=document.getElementById('cal-'+s);if(s===slot){const o=el.classList.contains('open');el.classList.toggle('open',!o);document.getElementById('dslot-btn-'+s).classList.toggle('active',!o);if(!o)buildCalGrid(slot);}else{el.classList.remove('open');document.getElementById('dslot-btn-'+s).classList.remove('active');}});}
+function pickDay(slot,key){sel[slot]=key;toggleCal(slot);render();}
+document.addEventListener('click',e=>{if(!e.target.closest('.dslot'))['a','b','c'].forEach(s=>{document.getElementById('cal-'+s).classList.remove('open');document.getElementById('dslot-btn-'+s).classList.remove('active');});});
+
+function buildBtns(){
+  ['a','b','c'].forEach(slot=>{
+    const k=sel[slot];if(!k||!D[k])return;
+    const ds=D[k].date;
+    document.getElementById('dslot-date-'+slot).textContent=ds.slice(0,5);
+    document.getElementById('dslot-dow-'+slot).textContent=fmtDateLabel(ds).slice(0,3);
+    const p=ds.split('/');calView[slot]={year:+p[2],month:+p[1]-1};
+  });
+}
+
+// TREND
+let trendMetric='pass';
+function setTrendMetric(m,btn){trendMetric=m;document.querySelectorAll('.ttgl').forEach(b=>b.classList.remove('active'));btn.classList.add('active');const lbls={pass:'Passageiros',pont_ida:'Pont. Ida',pont_volta:'Pont. Volta',ef1:'Efetiv. 1T',ef2:'Efetiv. 2T'};document.getElementById('trend-title').textContent='Tendencia · '+lbls[m]+' -- Periodo completo';renderTrend();}
+
+function renderTrend(){
+  const n=KEYS.length,x0=50,x1=450;
+  const step=n>1?(x1-x0)/(n-1):0;
+  const isPass=trendMetric==='pass';
+  const allV=[];
+  KEYS.forEach(k=>{
+    const tc=isPass?D[k].tc.pass_t:(D[k].tc[trendMetric+'_t']??null);
+    const is=isPass?D[k].is.pass_t:(D[k].is[trendMetric+'_t']??null);
+    if(tc!=null)allV.push(tc);if(is!=null)allV.push(is);
+  });
+  if(!allV.length)return;
+  let vMin=Math.min(...allV),vMax=Math.max(...allV);
+  const pad=(vMax-vMin)*0.18||vMax*0.1||1;
+  vMin=Math.max(0,vMin-pad);vMax+=pad;
+  const yTop=12,yBot=100;
+  const toY=v=>Math.round(yTop+(yBot-yTop)*(1-(v-vMin)/(vMax-vMin)));
+  const fmtY=v=>isPass?(v>=1000?Math.round(v/1000)+'k':Math.round(v)):(Math.round(v)+'%');
+  const mid=(vMin+vMax)/2;
+  document.getElementById('tsvg-ylabels').innerHTML='<text x="2" y="'+(yTop+2)+'" fill="#5a6080" font-size="9">'+fmtY(vMax)+'</text><text x="2" y="'+Math.round((yTop+yBot)/2+2)+'" fill="#5a6080" font-size="9">'+fmtY(mid)+'</text><text x="2" y="'+(yBot+2)+'" fill="#5a6080" font-size="9">'+fmtY(vMin)+'</text>';
+  let tcPts='',isPts='',tcDots='',isDots='',lbls='',dLbls='';
+  KEYS.forEach((k,i)=>{
+    const x=Math.round(x0+i*step);
+    const tc=isPass?D[k].tc.pass_t:(D[k].tc[trendMetric+'_t']??null);
+    const is=isPass?D[k].is.pass_t:(D[k].is[trendMetric+'_t']??null);
+    const yTC=tc!=null?toY(tc):null,yIS=is!=null?toY(is):null;
+    if(yTC!=null)tcPts+=x+','+yTC+' ';if(yIS!=null)isPts+=x+','+yIS+' ';
+    const isSel=[sel.a,sel.b,sel.c].includes(k),r=isSel?4:2.5,sw=isSel?2:'0';
+    if(yTC!=null)tcDots+='<circle cx="'+x+'" cy="'+yTC+'" r="'+r+'" fill="var(--tc)" '+(isSel?'stroke="#1a1e29" stroke-width="'+sw+'"':'')+'/>';
+    if(yIS!=null)isDots+='<circle cx="'+x+'" cy="'+yIS+'" r="'+r+'" fill="#929497" '+(isSel?'stroke="#1a1e29" stroke-width="'+sw+'"':'')+'/>';
+    const fc=k===sel.a?'#88c554':k===sel.b?'#50804c':k===sel.c?'#8ab8bc':'#5a6080';
+    lbls+='<text x="'+x+'" y="122" fill="'+fc+'" font-size="8" text-anchor="middle" font-weight="'+(isSel?'700':'normal')+'">'+D[k].date.slice(0,5)+'</text>';
+    const lTC=isPass?(tc!=null?Math.round(tc/1000)+'k':null):(tc!=null?tc+'%':null);
+    const lIS=isPass?(is!=null?Math.round(is/1000)+'k':null):(is!=null?is+'%':null);
+    if(yTC!=null&&lTC)dLbls+='<text x="'+x+'" y="'+(yTC-6)+'" fill="var(--tc)" font-size="7.5" text-anchor="middle">'+lTC+'</text>';
+    if(yIS!=null&&lIS)dLbls+='<text x="'+x+'" y="'+(yIS+13)+'" fill="#929497" font-size="7.5" text-anchor="middle">'+lIS+'</text>';
+  });
+  document.getElementById('tl-tc').setAttribute('points',tcPts);
+  document.getElementById('tl-is').setAttribute('points',isPts);
+  document.getElementById('td-tc').innerHTML=tcDots;document.getElementById('td-is').innerHTML=isDots;
+  document.getElementById('tlabels').innerHTML=lbls;document.getElementById('tdatalabels').innerHTML=dLbls;
+}
+
+function renderTable(con){
+  const dA=D[sel.a][con],dB=D[sel.b][con],dC=D[sel.c][con];
+  const isIS=con==='is';
+  const col=isIS?'#929497':'#71C5E8',tc=isIS?'#929497':'var(--tc)';
+  const tbg=isIS?'rgba(146,148,151,.08)':'rgba(113,197,232,.08)';
+  const tbr=isIS?'rgba(146,148,151,.25)':'rgba(113,197,232,.25)';
+  document.getElementById(con+'-tdate').textContent=fmtDateLabel(D[sel.a].date);
+  document.getElementById('th-'+con+'-b').textContent='vs '+D[sel.b].date.slice(0,5);
+  document.getElementById('th-'+con+'-c').textContent='vs '+D[sel.c].date.slice(0,5);
+  const grps={};dA.lines.forEach((l,i)=>{const g=dA.groups[l]||'--';if(!grps[g])grps[g]=[];grps[g].push({l,i});});
+  let html='';
+  Object.entries(grps).forEach(([g,items])=>{
+    html+='<tr><td colspan="8" class="glabel">'+g+'</td></tr>';
+    let gPass=0,gPassB=0,gPassC=0,gIda=[],gVol=[],gEf1=[],gEf2=[];
+    items.forEach(({l,i})=>{
+      const p=dA.pass[i],pb=dB.pass[i],pc2=dC.pass[i];
+      const ida=dA.pont_ida[i],vol=dA.pont_volta[i];
+      const e1=dA.ef1?dA.ef1[i]:null,e2=dA.ef2?dA.ef2[i]:null;
+      html+='<tr><td><span class="ltag"><span class="ldot" style="background:'+col+'"></span>'+l+'</span></td><td class="num">'+fmt(p)+'</td><td>'+bdg(p,pb)+'</td><td>'+bdg(p,pc2)+'</td><td><div class="pbar-w"><span class="num" style="color:'+pc(ida)+'">'+(ida!=null?ida+'%':'--')+'</span><div class="pbar"><div class="pfill" style="width:'+(ida||0)+'%;background:'+pc(ida)+'"></div></div></div></td><td><div class="pbar-w"><span class="num" style="color:'+pc(vol)+'">'+(vol!=null?vol+'%':'--')+'</span><div class="pbar"><div class="pfill" style="width:'+(vol||0)+'%;background:'+pc(vol)+'"></div></div></div></td><td><div class="pbar-w"><span class="num" style="color:'+pc(e1)+'">'+(e1!=null?e1+'%':'--')+'</span><div class="pbar"><div class="pfill" style="width:'+(e1||0)+'%;background:'+pc(e1)+'"></div></div></div></td><td><div class="pbar-w"><span class="num" style="color:'+pc(e2)+'">'+(e2!=null?e2+'%':'--')+'</span><div class="pbar"><div class="pfill" style="width:'+(e2||0)+'%;background:'+pc(e2)+'"></div></div></div></td></tr>';
+      if(p)gPass+=p;if(pb)gPassB+=pb;if(pc2)gPassC+=pc2;
+      if(ida!=null)gIda.push(ida);if(vol!=null)gVol.push(vol);if(e1!=null)gEf1.push(e1);if(e2!=null)gEf2.push(e2);
+    });
+    const avg=a=>a.length?Math.round(a.reduce((s,v)=>s+v,0)/a.length):null;
+    const aIda=avg(gIda),aVol=avg(gVol),aE1=avg(gEf1),aE2=avg(gEf2);
+    html+='<tr style="background:'+tbg+';border-top:1px solid '+tbr+'"><td style="font-weight:700;font-size:10px;letter-spacing:.5px;color:'+tc+'">TOTAL '+g.toUpperCase()+'</td><td class="num" style="font-weight:700;color:'+tc+'">'+fmt(gPass)+'</td><td>'+bdg(gPass,gPassB)+'</td><td>'+bdg(gPass,gPassC)+'</td><td><div class="pbar-w"><span class="num" style="color:'+pc(aIda)+'">'+(aIda!=null?aIda+'%':'--')+'</span><div class="pbar"><div class="pfill" style="width:'+(aIda||0)+'%;background:'+pc(aIda)+'"></div></div></div></td><td><div class="pbar-w"><span class="num" style="color:'+pc(aVol)+'">'+(aVol!=null?aVol+'%':'--')+'</span><div class="pbar"><div class="pfill" style="width:'+(aVol||0)+'%;background:'+pc(aVol)+'"></div></div></div></td><td><span class="num" style="color:'+pc(aE1)+'">'+(aE1!=null?aE1+'%':'--')+'</span></td><td><span class="num" style="color:'+pc(aE2)+'">'+(aE2!=null?aE2+'%':'--')+'</span></td></tr>';
+  });
+  document.getElementById(con+'-tbody').innerHTML=html;
+}
+
+function renderMeta(dA){
+  const groups=[
+    {label:'Intersul',color:'#929497',bars:[
+      {l:'Passageiros',v:dA.is.pass_t,m:25000,col:'#929497'},
+      {l:'Pont. Ida',v:dA.is.pont_ida_t,m:90,p:true,col:'#FEDD00'},
+      {l:'Pont. Volta',v:dA.is.pont_volta_t,m:90,p:true,col:'#FEDD00'},
+      {l:'Ef. 1 Turno',v:dA.is.ef1_t,m:90,p:true,col:'#FEDD00'},
+      {l:'Ef. 2 Turno',v:dA.is.ef2_t,m:80,p:true,col:'#FEDD00'},
+    ]},
+    {label:'Transcarioca',color:'#71C5E8',bars:[
+      {l:'Passageiros',v:dA.tc.pass_t,m:70000,col:'#71C5E8'},
+      {l:'Pont. Ida',v:dA.tc.pont_ida_t,m:90,p:true,col:'#FEDD00'},
+      {l:'Pont. Volta',v:dA.tc.pont_volta_t,m:90,p:true,col:'#FEDD00'},
+      {l:'Ef. 1 Turno',v:dA.tc.ef1_t,m:90,p:true,col:'#FEDD00'},
+      {l:'Ef. 2 Turno',v:dA.tc.ef2_t,m:80,p:true,col:'#FEDD00'},
+    ]},
+  ];
+  document.getElementById('metabars').innerHTML=groups.map(grp=>{
+    const hdr='<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;'+(grp.label==='Transcarioca'?'margin-top:14px':'')+'"><div style="width:6px;height:6px;border-radius:50%;background:'+grp.color+'"></div><span style="font-size:9px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:'+grp.color+'">'+grp.label+'</span></div>';
+    const rows=grp.bars.map(b=>{
+      if(b.v==null)return'';
+      const pct=b.p?b.v:Math.round(b.v/b.m*100),ok=b.v>=b.m,vc=ok?'var(--up)':'var(--down)';
+      const wt=ok?'<span style="font-size:9px;background:rgba(61,214,140,.15);color:var(--up);border-radius:3px;padding:1px 4px;margin-left:4px;font-weight:700">&#10003;META</span>':'<span style="font-size:9px;background:rgba(255,82,82,.2);color:var(--down);border-radius:3px;padding:1px 4px;margin-left:4px;font-weight:700">&#9660;META</span>';
+      const lbl=b.p?(b.v+'% / '+b.m+'%'):(fmt(b.v)+' / '+fmt(b.m));
+      return'<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--muted)">'+b.l+wt+'</span><span style="font-family:Inter,sans-serif;color:'+vc+'">'+lbl+'</span></div><div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden"><div style="width:'+Math.min(pct,100)+'%;height:100%;background:'+(ok?b.col:'var(--down)')+';border-radius:3px"></div></div></div>';
+    }).join('');
+    return hdr+rows;
+  }).join('');
+}
+
+function renderPerf(dA){
+  const bwSingle=(lines,groups,arr)=>{const all=lines.map((l,i)=>({l,g:groups[l],v:arr?arr[i]:null})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);return{best:all[0]||null,worst:all[all.length-1]||null};};
+  const pitem=(type,entry,cc,conLabel)=>{if(!entry)return'';const cls=type==='best'?'best':'worst',tag=type==='best'?'&#9650; Melhor':'&#9660; Pior';return'<div class="pitem '+cls+'"><div class="pleft"><span class="ptag">'+tag+'</span><span class="pline">'+entry.l+'</span><span class="pcon-'+cc+'">'+conLabel+' &middot; '+entry.g+'</span></div><span class="pval">'+entry.v+'%</span></div>';};
+  const metrics=[{t:'Pontualidade &middot; Ida',iA:dA.is.pont_ida,tA:dA.tc.pont_ida},{t:'Pontualidade &middot; Volta',iA:dA.is.pont_volta,tA:dA.tc.pont_volta},{t:'Efetividade &middot; 1&deg; T',iA:dA.is.ef1,tA:dA.tc.ef1},{t:'Efetividade &middot; 2&deg; T',iA:dA.is.ef2,tA:dA.tc.ef2}];
+  document.getElementById('perfgrid').innerHTML=metrics.map(m=>{
+    const bi=bwSingle(dA.is.lines,dA.is.groups,m.iA),bt=bwSingle(dA.tc.lines,dA.tc.groups,m.tA);
+    return'<div class="pcard"><div class="pctitle">'+m.t+'</div><div class="prow">'+pitem('best',bi.best,'is','Intersul')+pitem('worst',bi.worst,'is','Intersul')+'<div class="pdivider"></div>'+pitem('best',bt.best,'tc','Transcarioca')+pitem('worst',bt.worst,'tc','Transcarioca')+'</div></div>';
+  }).join('');
+}
+
+function renderHighlights(dA,dB){
+  const chg=[...dA.is.lines.map((l,i)=>({l,c:'Intersul',g:dA.is.groups[l],v:dA.is.pass[i],vb:dB.is.pass[i]})),...dA.tc.lines.map((l,i)=>({l,c:'Transcarioca',g:dA.tc.groups[l],v:dA.tc.pass[i],vb:dB.tc.pass[i]}))].filter(x=>x.v!=null&&x.vb!=null).map(x=>({...x,d:x.v-x.vb,p:Math.round((x.v-x.vb)/x.vb*100)}));
+  chg.sort((a,b)=>b.d-a.d);
+  const pont=[...dA.is.lines.map((l,i)=>({l,c:'Intersul',g:dA.is.groups[l],v:dA.is.pont_ida[i]})),...dA.tc.lines.map((l,i)=>({l,c:'Transcarioca',g:dA.tc.groups[l],v:dA.tc.pont_ida[i]}))].filter(x=>x.v!=null).sort((a,b)=>a.v-b.v);
+  const ef2all=[...dA.is.lines.map((l,i)=>({l,c:'Intersul',g:dA.is.groups[l],v:dA.is.ef2?dA.is.ef2[i]:null})),...dA.tc.lines.map((l,i)=>({l,c:'Transcarioca',g:dA.tc.groups[l],v:dA.tc.ef2?dA.tc.ef2[i]:null}))].filter(x=>x.v!=null).sort((a,b)=>a.v-b.v);
+  const cards=[
+    chg[0]?{bc:'rgba(61,214,140,.25)',lc:'var(--up)',label:'&#9650; Maior alta &middot; Passageiros',line:chg[0].l,det:'+'+fmt(chg[0].d)+' vs. '+D[sel.b].date.slice(0,5)+' <span style="color:var(--up)">+'+chg[0].p+'%</span>'}:null,
+    chg[chg.length-1]?{bc:'rgba(255,82,82,.25)',lc:'var(--down)',label:'&#9660; Maior queda &middot; Passageiros',line:chg[chg.length-1].l,det:fmt(chg[chg.length-1].d)+' vs. '+D[sel.b].date.slice(0,5)+' <span style="color:var(--down)">'+chg[chg.length-1].p+'%</span>'}:null,
+    pont[pont.length-1]?{bc:'rgba(61,214,140,.25)',lc:'var(--up)',label:'&#9650; Melhor pont. ida',line:pont[pont.length-1].l,det:'<span style="color:var(--up)">'+pont[pont.length-1].v+'%</span> &middot; '+pont[pont.length-1].c+' &middot; '+pont[pont.length-1].g}:null,
+    pont[0]?{bc:'rgba(255,82,82,.25)',lc:'var(--down)',label:'&#9660; Pior pont. ida',line:pont[0].l,det:'<span style="color:var(--down)">'+pont[0].v+'%</span> &middot; '+pont[0].c+' &middot; '+pont[0].g}:null,
+    ef2all[ef2all.length-1]?{bc:'rgba(61,214,140,.25)',lc:'var(--up)',label:'&#9650; Melhor efetiv. 2&deg;T',line:ef2all[ef2all.length-1].l,det:'<span style="color:var(--up)">'+ef2all[ef2all.length-1].v+'%</span> &middot; '+ef2all[ef2all.length-1].c+' &middot; '+ef2all[ef2all.length-1].g}:null,
+    ef2all[0]?{bc:'rgba(255,82,82,.25)',lc:'var(--down)',label:'&#9660; Pior efetiv. 2&deg;T',line:ef2all[0].l,det:'<span style="color:var(--down)">'+ef2all[0].v+'%</span> &middot; '+ef2all[0].c+' &middot; '+ef2all[0].g+(ef2all[0].v<80?' <span style="color:var(--down);font-weight:700">&#9660;META</span>':'')}:null,
+  ].filter(Boolean);
+  document.getElementById('highlights').innerHTML=cards.map(c=>'<div class="hlcard" style="border-color:'+c.bc+'"><div class="hllabel" style="color:'+c.lc+'">'+c.label+'</div><div class="hlline">'+c.line+'</div><div class="hldetail">'+c.det+'</div></div>').join('');
+}
+
+function render(){
+  const dA=D[sel.a],dB=D[sel.b],dC=D[sel.c];
+  document.getElementById('hsubtitle').textContent='Consorcios Intersul & Transcarioca  '+fmtDateLabel(dA.date);
+  document.getElementById('pills').innerHTML='<div class="pill pa"><div class="pill-dot"></div>Dia Atual: '+fmtDateLabel(dA.date)+'</div><div class="pill pb"><div class="pill-dot"></div>D1: '+fmtDateLabel(dB.date)+'</div><div class="pill pc"><div class="pill-dot"></div>D2: '+fmtDateLabel(dC.date)+'</div>';
+
+  // KPI Total Passageiros
+  const tot=(dA.is.pass_t||0)+(dA.tc.pass_t||0),totB=(dB.is.pass_t||0)+(dB.tc.pass_t||0),totC=(dC.is.pass_t||0)+(dC.tc.pass_t||0);
+  document.getElementById('k-total').textContent=fmt(tot);
+  document.getElementById('k-total-d').innerHTML=kdelta(tot,totB,'vs '+dB.date.slice(0,5))+kdelta(tot,totC,'vs '+dC.date.slice(0,5));
+
+  // KPI Viagens
+  const totViag=sumArr(dA.is.viag)+sumArr(dA.tc.viag),totViagB=sumArr(dB.is.viag)+sumArr(dB.tc.viag),totViagC=sumArr(dC.is.viag)+sumArr(dC.tc.viag);
+  document.getElementById('k-viag').textContent=totViag?fmt(totViag):'--';
+  document.getElementById('k-viag-d').innerHTML=kdelta(totViag||null,totViagB||null,'vs '+dB.date.slice(0,5))+kdelta(totViag||null,totViagC||null,'vs '+dC.date.slice(0,5));
+
+  // KPI Ef1
+  const kef1=(dA.is.ef1_t!=null&&dA.tc.ef1_t!=null)?Math.round((dA.is.ef1_t+dA.tc.ef1_t)/2):null;
+  const kef1b=(dB.is.ef1_t!=null&&dB.tc.ef1_t!=null)?Math.round((dB.is.ef1_t+dB.tc.ef1_t)/2):null;
+  const ef1El=document.getElementById('k-ef1');
+  ef1El.textContent=kef1!=null?kef1+'%':'--';ef1El.style.color=pc(kef1);
+  document.getElementById('k-ef1-d').innerHTML=kdelta(kef1,kef1b,'vs '+dB.date.slice(0,5))+(kef1!=null?(kef1>=90?'<span class="kd up">&#10003; Meta 90%</span>':'<span class="kd dn">&#9660; Meta 90%</span>'):'');
+
+  // KPI Ef2
+  const kef2=(dA.is.ef2_t!=null&&dA.tc.ef2_t!=null)?Math.round((dA.is.ef2_t+dA.tc.ef2_t)/2):null;
+  const kef2b=(dB.is.ef2_t!=null&&dB.tc.ef2_t!=null)?Math.round((dB.is.ef2_t+dB.tc.ef2_t)/2):null;
+  const ef2El=document.getElementById('k-ef2');
+  ef2El.textContent=kef2!=null?kef2+'%':'--';ef2El.style.color=pc(kef2);
+  document.getElementById('k-ef2-d').innerHTML=kdelta(kef2,kef2b,'vs '+dB.date.slice(0,5))+(kef2!=null?(kef2>=80?'<span class="kd up">&#10003; Meta 80%</span>':'<span class="kd dn">&#9660; Meta 80%</span>'):'');
+
+  // KPI Pont
+  const kpi_isPI=dA.is.pont_ida_t,kpi_tcPI=dA.tc.pont_ida_t;
+  const kpi_isPV=dA.is.pont_volta_t,kpi_tcPV=dA.tc.pont_volta_t;
+  const pontIda=(kpi_isPI!=null&&kpi_tcPI!=null)?Math.round((kpi_isPI+kpi_tcPI)/2):kpi_isPI??kpi_tcPI??null;
+  const pontVolta=(kpi_isPV!=null&&kpi_tcPV!=null)?Math.round((kpi_isPV+kpi_tcPV)/2):kpi_isPV??kpi_tcPV??null;
+  const kpi_isPI_b=dB.is.pont_ida_t,kpi_tcPI_b=dB.tc.pont_ida_t;
+  const kpi_isPV_b=dB.is.pont_volta_t,kpi_tcPV_b=dB.tc.pont_volta_t;
+  const pontIda_b=(kpi_isPI_b!=null&&kpi_tcPI_b!=null)?Math.round((kpi_isPI_b+kpi_tcPI_b)/2):kpi_isPI_b??kpi_tcPI_b??null;
+  const pontVolta_b=(kpi_isPV_b!=null&&kpi_tcPV_b!=null)?Math.round((kpi_isPV_b+kpi_tcPV_b)/2):kpi_isPV_b??kpi_tcPV_b??null;
+  document.getElementById('k-pont').innerHTML='<span style="color:'+pc(pontIda)+'">'+(pontIda!=null?pontIda+'%':'--')+'</span><span style="color:var(--muted);font-size:18px;font-weight:400;margin:0 4px">/</span><span style="color:'+pc(pontVolta)+'">'+(pontVolta!=null?pontVolta+'%':'--')+'</span>';
+  document.getElementById('k-pont-d').innerHTML='<span style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px">Ida&nbsp;</span>'+kdelta(pontIda,pontIda_b,'vs '+dB.date.slice(0,5))+(pontIda!=null?(pontIda>=90?'<span class="kd up">&#10003;</span>':'<span class="kd dn">&#9660;</span>'):'')+' &nbsp;<span style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px">Volta&nbsp;</span>'+kdelta(pontVolta,pontVolta_b,'vs '+dB.date.slice(0,5))+(pontVolta!=null?(pontVolta>=90?'<span class="kd up">&#10003;</span>':'<span class="kd dn">&#9660;</span>'):'');
+
+  // Intersul box
+  document.getElementById('mc-is-p').textContent=fmt(dA.is.pass_t);
+  document.getElementById('mc-is-pb').innerHTML=mcbadge(dA.is.pass_t,dB.is.pass_t,'vs '+dB.date.slice(0,5))+mcbadge(dA.is.pass_t,dC.is.pass_t,'vs '+dC.date.slice(0,5));
+  const isViagA=sumArr(dA.is.viag),isViagB=sumArr(dB.is.viag),isViagC=sumArr(dC.is.viag);
+  document.getElementById('mc-is-viag').textContent=isViagA?fmt(isViagA):'--';
+  document.getElementById('mc-is-viagb').innerHTML=mcbadge(isViagA||null,isViagB||null,'vs '+dB.date.slice(0,5))+mcbadge(isViagA||null,isViagC||null,'vs '+dC.date.slice(0,5));
+  const ief1=dA.is.ef1_t;const ef1isEl=document.getElementById('mc-is-ef1v');ef1isEl.textContent=ief1!=null?ief1+'%':'--';ef1isEl.style.color=pc(ief1);document.getElementById('mc-is-ef1b').innerHTML='<span class="mcb '+(ief1>=90?'up':'dn')+'">'+(ief1>=90?'&#10003;':'&#9660;')+' Meta 90%</span>';
+  const ief2=dA.is.ef2_t;const ef2isEl=document.getElementById('mc-is-ef2v');ef2isEl.textContent=ief2!=null?ief2+'%':'--';ef2isEl.style.color=pc(ief2);document.getElementById('mc-is-ef2b').innerHTML='<span class="mcb '+(ief2>=80?'up':'dn')+'">'+(ief2>=80?'&#10003;':'&#9660;')+' Meta 80%</span>';
+  const ipt=dA.is.pont_ida_t,ipv=dA.is.pont_volta_t,ipt_b=dB.is.pont_ida_t,ipv_b=dB.is.pont_volta_t;
+  document.getElementById('mc-is-pont').innerHTML='<span style="color:'+pc(ipt)+'">'+(ipt!=null?ipt+'%':'--')+'</span><span style="color:var(--muted);font-size:14px;font-weight:400;margin:0 3px">/</span><span style="color:'+pc(ipv)+'">'+(ipv!=null?ipv+'%':'--')+'</span>';
+  document.getElementById('mc-is-pontb').innerHTML='<span style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px">Ida&nbsp;</span>'+kdelta(ipt,ipt_b,'vs '+dB.date.slice(0,5))+(ipt!=null?(ipt>=90?'<span class="mcb up">&#10003; Meta</span>':'<span class="mcb dn">&#9660; 90%</span>'):'');
+  const vel_is=dA.is.vel_t;document.getElementById('is-vel').textContent=vel_is&&vel_is>0?'&#9889; '+vel_is+' km/h':'';
+
+  // Transcarioca box
+  document.getElementById('mc-tc-p').textContent=fmt(dA.tc.pass_t);
+  document.getElementById('mc-tc-pb').innerHTML=mcbadge(dA.tc.pass_t,dB.tc.pass_t,'vs '+dB.date.slice(0,5))+mcbadge(dA.tc.pass_t,dC.tc.pass_t,'vs '+dC.date.slice(0,5));
+  const tcViagA=sumArr(dA.tc.viag),tcViagB2=sumArr(dB.tc.viag),tcViagC=sumArr(dC.tc.viag);
+  document.getElementById('mc-tc-viag').textContent=tcViagA?fmt(tcViagA):'--';
+  document.getElementById('mc-tc-viagb').innerHTML=mcbadge(tcViagA||null,tcViagB2||null,'vs '+dB.date.slice(0,5))+mcbadge(tcViagA||null,tcViagC||null,'vs '+dC.date.slice(0,5));
+  const tef1=dA.tc.ef1_t;const ef1tcEl=document.getElementById('mc-tc-ef1v');ef1tcEl.textContent=tef1!=null?tef1+'%':'--';ef1tcEl.style.color=pc(tef1);document.getElementById('mc-tc-ef1b').innerHTML='<span class="mcb '+(tef1>=90?'up':'dn')+'">'+(tef1>=90?'&#10003;':'&#9660;')+' Meta 90%</span>';
+  const tef2=dA.tc.ef2_t;const ef2tcEl=document.getElementById('mc-tc-ef2v');ef2tcEl.textContent=tef2!=null?tef2+'%':'--';ef2tcEl.style.color=pc(tef2);document.getElementById('mc-tc-ef2b').innerHTML='<span class="mcb '+(tef2>=80?'up':'dn')+'">'+(tef2>=80?'&#10003;':'&#9660;')+' Meta 80%</span>';
+  const tpt=dA.tc.pont_ida_t,tpv=dA.tc.pont_volta_t,tpt_b=dB.tc.pont_ida_t,tpv_b=dB.tc.pont_volta_t;
+  document.getElementById('mc-tc-pont').innerHTML='<span style="color:'+pc(tpt)+'">'+(tpt!=null?tpt+'%':'--')+'</span><span style="color:var(--muted);font-size:14px;font-weight:400;margin:0 3px">/</span><span style="color:'+pc(tpv)+'">'+(tpv!=null?tpv+'%':'--')+'</span>';
+  document.getElementById('mc-tc-pontb').innerHTML='<span style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px">Ida&nbsp;</span>'+kdelta(tpt,tpt_b,'vs '+dB.date.slice(0,5))+(tpt!=null?(tpt>=90?'<span class="mcb up">&#10003; Meta</span>':'<span class="mcb dn">&#9660; 90%</span>'):'');
+  const vel_tc=dA.tc.vel_t;document.getElementById('tc-vel').textContent=vel_tc&&vel_tc>0?'&#9889; '+vel_tc+' km/h':'';
+
+  renderTable('is');renderTable('tc');
+  renderTrend();renderMeta(dA);renderPerf(dA);renderHighlights(dA,dB);
+  buildBtns();
+}
+
+function carregarDados(){
+  if(!DADOS_URL){render();return;}
+  const dot=document.getElementById('sync-dot');dot.className='sync-dot syncing';
+  const old=document.getElementById('jsonp-s');if(old)old.remove();
+  window.__jsonpCallback=function(nd){try{if(nd&&Object.keys(nd).length>0){D=nd;KEYS=Object.keys(D);sel.a=KEYS[KEYS.length-1];sel.b=KEYS[KEYS.length-2];sel.c=KEYS[KEYS.length-4]||KEYS[0];const now=new Date();document.getElementById('sync-label').textContent=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');dot.className='sync-dot ok';render();}}catch(e){dot.className='sync-dot err';}};
+  const s=document.createElement('script');s.id='jsonp-s';s.onerror=()=>{dot.className='sync-dot err';render();};s.src=DADOS_URL+'?callback=__jsonpCallback&t='+Date.now();document.head.appendChild(s);
+}
+
+render();
+carregarDados();
+if(DADOS_URL)setInterval(carregarDados,REFRESH_MS);
+
+</script>
+</body>
+</html>
